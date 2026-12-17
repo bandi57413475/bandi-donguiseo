@@ -27,10 +27,12 @@ main{max-width:600px;margin:0 auto;padding:12px}
 input[type=text]{width:100%;height:48px;font:inherit;font-size:17px;border:1px solid #854F0B;border-radius:8px;padding:0 12px;background:#fff;color:#2C2C2C}
 .sh{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
 button{font:inherit;cursor:pointer}
-#clr{height:44px;padding:0 14px;color:#412402;border:1px solid #854F0B;border-radius:8px;background:#fff;font-size:15px}
-.sg{position:relative;margin-top:6px;touch-action:none}
-canvas{display:block;width:100%;height:210px;background:#fff;border:2px dashed #854F0B;border-radius:8px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#6b6b6b;pointer-events:none}
+#open{display:flex;align-items:center;justify-content:center;width:100%;height:130px;padding:6px;background:#fff;border:2px dashed #854F0B;border-radius:8px;color:#412402;font-size:17px;font-weight:600}#open img{max-width:100%;max-height:100%}#again{margin:6px 0 0;text-align:center;font-size:14px;color:#555}[hidden]{display:none!important}
+#pad{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;padding:12px;background:#FAEEDA;touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+.ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:19px;color:#412402}.pc{position:relative;flex:1;min-height:0;max-height:460px}
+canvas{display:block;position:absolute;inset:0;width:100%;height:100%;background:#fff;border:2px solid #854F0B;border-radius:8px;touch-action:none;-webkit-touch-callout:none}
+#ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#6b6b6b;pointer-events:none}#pm{min-height:24px;margin:8px 0;text-align:center;color:#A32D2D}
+.pb{display:grid;grid-template-columns:1fr 2fr;gap:10px}#pad button{height:54px;border-radius:8px;border:1px solid #854F0B;background:#fff;color:#412402;font-size:17px;font-weight:600}#pad #no{height:44px;padding:0 16px;font-size:15px}#pad #ok{border:0;background:#FAC775;font-weight:700}
 #go{width:100%;height:54px;margin-top:18px;background:#FAC775;color:#412402;border:0;border-radius:8px;font-size:18px;font-weight:700}
 #go:disabled{background:#eee;color:#555}
 #msg{min-height:26px;margin-top:12px;text-align:center;color:#A32D2D;line-height:1.5}
@@ -47,28 +49,40 @@ canvas{display:block;width:100%;height:210px;background:#fff;border:2px dashed #
 <div class="end"><span class="f" style="margin-top:0">작성일</span><div id="dt"></div>
 <label class="f" for="kid">아동명</label><input type="text" id="kid" maxlength="30" autocomplete="off">
 <label class="f" for="par">보호자</label><input type="text" id="par" maxlength="30" autocomplete="off">
-<div class="sh"><span class="f" style="margin:0">서명</span><button type="button" id="clr">다시 쓰기</button></div>
-<div class="sg"><canvas id="sg" aria-label="손가락 서명칸"></canvas><span id="hint">손가락으로 서명해 주세요</span></div>
+<span class="f">서명</span><button type="button" id="open"><span id="hint">여기를 눌러 서명하기</span><img id="simg" alt="내 서명" hidden></button><p id="again" hidden>다시 하려면 서명을 눌러 주세요.</p>
 <button type="button" id="go">동의서 제출</button><div id="msg" role="status"></div><img src="mark.png" alt="" width="56" height="48" style="display:block;margin:6px auto 0"></div>
 </div>
 <div class="pp" id="done" hidden><h1>제출되었습니다</h1><p>감사합니다. 이 창은 닫으셔도 됩니다.</p><img class="top" style="margin:24px 0 0" src="banner-orange.png" alt="반디아동청소년발달센터" width="1400" height="280"></div>
-</main><script>
+</main>
+<div id="pad" role="dialog" aria-modal="true" aria-label="서명" hidden><div class="ph"><b>서명</b><button type="button" id="no">닫기</button></div><div class="pc"><canvas id="sg" aria-label="손가락 서명칸"></canvas><span id="ph">손가락으로 서명해 주세요</span></div><p id="pm" role="status"></p><div class="pb"><button type="button" id="clr">다시 쓰기</button><button type="button" id="ok">완료</button></div></div>
+<script>
 const API='https://script.google.com/macros/s/AKfycbxdncgFKUWT710phCHZnUdNNKLbh7crGCF5vRMj9dA22YewE6VIGXP7U4eU-mysrVG8DA/exec';
 const $=i=>document.getElementById(i),n=new Date(),c=$('sg'),x=c.getContext('2d'),ck=[...document.querySelectorAll('.ck input')];
 const id=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12);
-let on=false,len=0,last;
+let on=false,len=0,ink=[],sign='',top0=0;
 $('dt').textContent=n.getFullYear()+'년 '+(n.getMonth()+1)+'월 '+n.getDate()+'일';
-function reset(){const d=Math.min(window.devicePixelRatio||1,2);c.width=c.clientWidth*d;c.height=c.clientHeight*d;x.setTransform(d,0,0,d,0,0);x.lineWidth=3;x.lineCap=x.lineJoin='round';x.strokeStyle='#222';len=0;$('hint').style.visibility='visible'}
-function pt(e){const r=c.getBoundingClientRect();return[(e.clientX-r.left)*c.clientWidth/r.width,(e.clientY-r.top)*c.clientHeight/r.height]}
-function start(e){if(document.activeElement)document.activeElement.blur();on=true;last=pt(e);$('hint').style.visibility='hidden';$('msg').textContent=''}
-function move(e){if(!on)return;const p=pt(e);x.beginPath();x.moveTo(...last);x.lineTo(...p);x.stroke();len+=Math.hypot(p[0]-last[0],p[1]-last[1]);last=p}
-function end(){on=false;if(!len)$('hint').style.visibility='visible'}
+function line(g,a,m,w){g.lineWidth=w;g.lineCap=g.lineJoin='round';g.strokeStyle=g.fillStyle='#222';g.beginPath();a.forEach((p,i)=>{const q=m(p);i?g.lineTo(...q):g.moveTo(...q)});if(a.length==1){g.arc(...m(a[0]),w/2,0,7);g.fill()}else g.stroke()}
+function paint(){const d=Math.min(window.devicePixelRatio||1,2);c.width=c.clientWidth*d;c.height=c.clientHeight*d;x.setTransform(d,0,0,d,0,0);ink.forEach(a=>line(x,a,p=>p,4));$('ph').style.visibility=ink.length?'hidden':'visible'}
+function clear(){ink=[];len=0;on=false;$('pm').textContent='';paint()}
+function pt(e){const r=c.getBoundingClientRect();return[e.clientX-r.left-2,e.clientY-r.top-2]}
+function start(e){on=true;ink.push([pt(e)]);$('pm').textContent='';$('ph').style.visibility='hidden';line(x,ink.at(-1),p=>p,4)}
+function move(e){if(!on)return;const a=ink.at(-1),p=pt(e),q=a.at(-1);len+=Math.hypot(p[0]-q[0],p[1]-q[1]);a.push(p);line(x,[q,p],p=>p,4)}
+function end(){on=false}
 const o={passive:false};
-c.addEventListener('touchstart',e=>{e.preventDefault();start(e.touches[0])},o);
+$('pad').addEventListener('touchmove',e=>e.preventDefault(),o);
+c.addEventListener('touchstart',e=>{e.preventDefault();if(e.touches.length==1)start(e.touches[0])},o);
 c.addEventListener('touchmove',e=>{e.preventDefault();move(e.touches[0])},o);
 c.addEventListener('touchend',e=>{e.preventDefault();end()},o);c.addEventListener('touchcancel',end);
-c.addEventListener('mousedown',start);addEventListener('mousemove',move);addEventListener('mouseup',()=>{if(on)end()});
-$('clr').onclick=reset;reset();
+c.addEventListener('mousedown',start);addEventListener('mousemove',move);addEventListener('mouseup',end);
+function lock(v){const b=document.body.style;if(v){top0=scrollY;b.position='fixed';b.top=-top0+'px';b.left=b.right='0'}else{b.position=b.top=b.left=b.right='';scrollTo(0,top0)}}
+$('open').onclick=()=>{if(document.activeElement)document.activeElement.blur();$('msg').textContent='';lock(true);$('pad').hidden=false;history.pushState({pad:1},'');clear()};
+function shut(){if($('pad').hidden)return;$('pad').hidden=true;lock(false);requestAnimationFrame(()=>scrollTo(0,top0))}
+addEventListener('popstate',shut);addEventListener('resize',()=>{if(!$('pad').hidden)paint()});
+$('no').onclick=()=>history.back();$('clr').onclick=clear;
+$('ok').onclick=()=>{if(len<30){$('pm').textContent='서명을 해 주세요';return}
+ const P=ink.flat(),X=P.map(p=>p[0]),Y=P.map(p=>p[1]),l=Math.min(...X),t=Math.min(...Y),w=Math.max(...X)-l,h=Math.max(...Y)-t,W=640,H=420,k=Math.min((W-60)/Math.max(w,1),(H-60)/Math.max(h,1),2.2),q=document.createElement('canvas');
+ q.width=W;q.height=H;ink.forEach(a=>line(q.getContext('2d'),a,p=>[(p[0]-l)*k+(W-w*k)/2,(p[1]-t)*k+(H-h*k)/2],Math.max(6,4*k)));
+ sign=q.toDataURL('image/png');$('simg').src=sign;$('simg').hidden=false;$('hint').hidden=true;$('again').hidden=false;history.back()};
 [...ck,$('kid'),$('par')].forEach(e=>e.addEventListener('input',()=>{$('msg').textContent=''}));
 function bad(t,el){$('msg').textContent=t;if(el)el.scrollIntoView({block:'center',behavior:'smooth'})}
 function logo(){try{const l=$('logo'),k=document.createElement('canvas');k.width=l.naturalWidth;k.height=l.naturalHeight;k.getContext('2d').drawImage(l,0,0);return k.toDataURL('image/png')}catch(e){return''}}
@@ -77,9 +91,9 @@ $('go').onclick=async()=>{
  if(i>=0)return bad((i+1)+'번 항목에 동의 체크를 해 주세요');
  if(!kid)return bad('아동명을 써 주세요');
  if(!par)return bad('보호자 이름을 써 주세요');
- if(len<30)return bad('서명을 해 주세요');
+ if(!sign)return bad('서명을 해 주세요',$('open'));
  const b=$('go');b.disabled=true;b.textContent='제출하고 있어요…';$('msg').textContent='';
- try{const r=await fetch(API,{method:'POST',body:JSON.stringify({id,kid,par,agree:ck.map(k=>k.checked),sign:c.toDataURL('image/png'),logo:logo()})});
+ try{const r=await fetch(API,{method:'POST',body:JSON.stringify({id,kid,par,agree:ck.map(k=>k.checked),sign,logo:logo()})});
   const j=await r.json();if(!j.ok)throw 0;$('form').hidden=true;$('done').hidden=false;scrollTo(0,0)}
  catch(e){bad('제출되지 않았어요. 잠시 뒤 다시 눌러 주세요.');b.disabled=false;b.textContent='동의서 제출'}
 };
